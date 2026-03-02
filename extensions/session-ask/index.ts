@@ -957,6 +957,63 @@ function expandHomePath(inputPath: string): string {
     return trimmed;
 }
 
+function resolveSessionPath(input: string): string {
+    const trimmed = (input ?? "").trim();
+
+    // If it looks like a file path, delegate to expandHomePath
+    if (trimmed.includes("/") || trimmed.endsWith(".jsonl")) {
+        return expandHomePath(trimmed);
+    }
+
+    // Treat as UUID (full or prefix) — scan session subdirectories
+    const sessionsRoot = path.join(homedir(), ".pi", "agent", "sessions");
+    const matches: string[] = [];
+
+    try {
+        const projectDirs = fs.readdirSync(sessionsRoot);
+        for (const projectDir of projectDirs) {
+            const projectPath = path.join(sessionsRoot, projectDir);
+            let stat: fs.Stats;
+            try {
+                stat = fs.statSync(projectPath);
+            } catch {
+                continue;
+            }
+            if (!stat.isDirectory()) continue;
+
+            let files: string[];
+            try {
+                files = fs.readdirSync(projectPath);
+            } catch {
+                continue;
+            }
+
+            for (const file of files) {
+                if (file.endsWith(".jsonl") && file.includes(trimmed)) {
+                    matches.push(path.join(projectPath, file));
+                }
+            }
+        }
+    } catch {
+        // sessions root unreadable — fall through to "no match" error
+    }
+
+    if (matches.length === 0) {
+        throw new Error(
+            `No session found matching "${trimmed}". Sessions stored in ~/.pi/agent/sessions/. Use /resume to browse.`,
+        );
+    }
+
+    if (matches.length === 1) {
+        return matches[0]!;
+    }
+
+    const list = matches.map((p, i) => `  ${i + 1}. ${p}`).join("\n");
+    throw new Error(
+        `Multiple sessions match "${trimmed}". Pass a longer prefix or full UUID.\n${list}`,
+    );
+}
+
 function detectSessionIdFromPath(sessionPath: string): string | undefined {
     const base = path.basename(sessionPath);
     const m = base.match(/_([0-9a-fA-F-]{16,})\.jsonl$/);
@@ -1010,6 +1067,11 @@ function parseSessionAskArgs(raw: string): { question: string; sessionPath?: str
 
     for (let i = 0; i < parts.length; i += 1) {
         if (parts[i] === "--path" && i + 1 < parts.length) {
+            sessionPath = parts[i + 1];
+            i += 1;
+            continue;
+        }
+        if (parts[i] === "--id" && i + 1 < parts.length) {
             sessionPath = parts[i + 1];
             i += 1;
             continue;
@@ -1463,14 +1525,23 @@ export default function sessionAskExtension(pi: ExtensionAPI) {
             "Return the current session's fork lineage (parentSession chain) by reading session headers. " +
             "Useful for deciding whether to consult a parent session with session_ask.",
         parameters: Type.Object({
-            sessionPath: Type.Optional(Type.String({ description: "Optional explicit path to a .jsonl session file" })),
+            sessionPath: Type.Optional(Type.String({ description: "Session file path (.jsonl), or session UUID (full or prefix)" })),
             maxDepth: Type.Optional(Type.Integer({ description: "Max parent depth", minimum: 1, maximum: 50 })),
         }),
 
         async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-            const sessionPath = (typeof (params as any)?.sessionPath === "string" && (params as any).sessionPath.trim())
-                ? expandHomePath(String((params as any).sessionPath))
-                : ctx.sessionManager.getSessionFile();
+            let sessionPath: string | undefined;
+            try {
+                sessionPath = (typeof (params as any)?.sessionPath === "string" && (params as any).sessionPath.trim())
+                    ? resolveSessionPath(String((params as any).sessionPath))
+                    : ctx.sessionManager.getSessionFile();
+            } catch (e: any) {
+                return {
+                    content: [{ type: "text", text: `Error: ${e?.message ?? String(e)}` }],
+                    details: { error: true },
+                    isError: true,
+                };
+            }
 
             if (!sessionPath) {
                 return {
@@ -1529,7 +1600,7 @@ export default function sessionAskExtension(pi: ExtensionAPI) {
             "The tool runs an isolated exploration loop over the session file and returns a concise answer with citations.",
         parameters: Type.Object({
             question: Type.String({ description: "Question to answer about the session" }),
-            sessionPath: Type.Optional(Type.String({ description: "Optional explicit path to a .jsonl session file" })),
+            sessionPath: Type.Optional(Type.String({ description: "Session file path (.jsonl), or session UUID (full or prefix)" })),
         }),
 
         async execute(_toolCallId, params, signal, _onUpdate, ctx) {
@@ -1544,9 +1615,18 @@ export default function sessionAskExtension(pi: ExtensionAPI) {
                 };
             }
 
-            const sessionPath = (typeof (params as any)?.sessionPath === "string" && (params as any).sessionPath.trim())
-                ? expandHomePath(String((params as any).sessionPath))
-                : ctx.sessionManager.getSessionFile();
+            let sessionPath: string | undefined;
+            try {
+                sessionPath = (typeof (params as any)?.sessionPath === "string" && (params as any).sessionPath.trim())
+                    ? resolveSessionPath(String((params as any).sessionPath))
+                    : ctx.sessionManager.getSessionFile();
+            } catch (e: any) {
+                return {
+                    content: [{ type: "text", text: `Error: ${e?.message ?? String(e)}` }],
+                    details: { error: true },
+                    isError: true,
+                };
+            }
 
             if (!sessionPath) {
                 return {
@@ -1608,7 +1688,14 @@ export default function sessionAskExtension(pi: ExtensionAPI) {
                 return;
             }
 
-            const sessionPath = parsed.sessionPath ? expandHomePath(parsed.sessionPath) : ctx.sessionManager.getSessionFile();
+            let sessionPath: string | undefined;
+            try {
+                sessionPath = parsed.sessionPath ? resolveSessionPath(parsed.sessionPath) : ctx.sessionManager.getSessionFile();
+            } catch (e: any) {
+                ctx.ui.notify(`session-ask: ${e?.message ?? String(e)}`, "error");
+                return;
+            }
+
             if (!sessionPath) {
                 ctx.ui.notify("No session file available (sessions may be disabled)", "error");
                 return;

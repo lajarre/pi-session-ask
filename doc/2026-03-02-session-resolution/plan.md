@@ -3,9 +3,9 @@
 ## Problem
 
 `session_ask` and `/session-ask` only accept full file paths. But users and agents naturally reference sessions by:
-- **UUID** — visible in footer, `/session`, subagent logs (`38e84db4-2aa9-41e6-95ca-3ddfa031e942`)
-- **Name** — set via `/name` (`my-refactor-session`, `weekly-org-setup-skill`)
-- **Partial UUID** — prefix match (`38e84db4`)
+- **UUID** — visible in footer, `/session`, subagent logs (`a1b2c3d4-e5f6-7890-abcd-ef1234567890`)
+- **Name** — set via `/name` (`my-refactor-session`, `debug-auth-flow`)
+- **Partial UUID** — prefix match (`a1b2c3d4`)
 
 The current code has `expandHomePath()` which handles `~` but nothing else. When a UUID is passed, it gets treated as a relative path → file-not-found → the agent goes on a multi-turn `find` scavenger hunt.
 
@@ -18,8 +18,8 @@ input                                  → resolution strategy
 ───────────────────────────────────────────────────────────────
 /full/path/to/session.jsonl            → use as-is (existing)
 ~/path/to/session.jsonl                → expandHomePath (existing)
-38e84db4-2aa9-41e6-95ca-3ddfa031e942   → UUID scan: filename glob
-38e84db4                               → UUID prefix scan: filename glob
+a1b2c3d4-e5f6-7890-abcd-ef1234567890   → UUID scan: filename glob
+a1b2c3d4                               → UUID prefix scan: filename glob
 my-refactor-session                    → name scan: grep session_info entries
 ```
 
@@ -105,7 +105,7 @@ Same treatment: accept UUID/name in `sessionPath` param.
 
 When resolution fails, include the sessions dir path and suggest:
 ```
-No session found matching UUID "38e84db4". Sessions are stored in ~/.pi/agent/sessions/.
+No session found matching "a1b2c3d4". Sessions stored in ~/.pi/agent/sessions/. Use /resume to browse.
 Use /resume to browse sessions, or pass a full .jsonl path.
 ```
 
