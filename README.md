@@ -7,6 +7,8 @@ Fork of [w-winter/dot314 `session-ask`](https://github.com/w-winter/dot314/tree/
 ## Install
 
 ```bash
+pi install npm:@lajarre/pi-session-ask
+# or from git:
 pi install git:github.com/lajarre/pi-session-ask
 ```
 

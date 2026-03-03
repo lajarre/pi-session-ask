@@ -1,5 +1,5 @@
 {
-  "name": "pi-session-ask",
+  "name": "@lajarre/pi-session-ask",
   "version": "0.3.0",
   "description": "Ask questions about any Pi session (by path, UUID, or name) via an isolated subagent, keeping current context clean.",
   "keywords": ["pi-package", "pi", "pi-coding-agent", "session", "compaction"],
