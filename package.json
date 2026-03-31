@@ -1,8 +1,14 @@
 {
   "name": "@lajarre/pi-session-ask",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Ask questions about any Pi session (by path, UUID, or name) via an isolated subagent, keeping current context clean.",
-  "keywords": ["pi-package", "pi", "pi-coding-agent", "session", "compaction"],
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-coding-agent",
+    "session",
+    "compaction"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -13,15 +19,22 @@
   },
   "homepage": "https://github.com/lajarre/pi-session-ask#readme",
   "pi": {
-    "extensions": ["extensions/session-ask/index.ts"]
+    "extensions": [
+      "extensions/session-ask/index.ts"
+    ]
   },
   "dependencies": {
     "just-bash": "^2.10.0"
   },
   "peerDependencies": {
-    "@mariozechner/pi-coding-agent": ">=0.51.0",
+    "@mariozechner/pi-coding-agent": ">=0.63.1",
     "@mariozechner/pi-tui": "*",
     "@sinclair/typebox": "*"
   },
-  "files": ["extensions/**", "README.md", "LICENSE", "package.json"]
+  "files": [
+    "extensions/**",
+    "README.md",
+    "LICENSE",
+    "package.json"
+  ]
 }
